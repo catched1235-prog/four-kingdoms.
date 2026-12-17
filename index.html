@@ -1,0 +1,458 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>الممالك الأربع</title>
+  <script src="/socket.io/socket.io.js"></script>
+  <style>
+    * {
+      box-sizing: border-box;
+      font-family: system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif;
+    }
+
+    body {
+      margin: 0;
+      background: #141210;
+      color: #f4ece1;
+      padding: 14px;
+      line-height: 1.5;
+    }
+
+    .container {
+      max-width: 900px;
+      margin: 0 auto;
+    }
+
+    header {
+      background: linear-gradient(135deg, #2b2118, #1d1712);
+      border: 1px solid #5c462e;
+      border-radius: 12px;
+      padding: 14px 16px;
+      margin-bottom: 14px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 1.35rem;
+      color: #f5c451;
+    }
+
+    .turn-info {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      font-size: 0.9rem;
+    }
+
+    .badge {
+      background: #33271c;
+      border: 1px solid #6b5135;
+      padding: 5px 10px;
+      border-radius: 8px;
+    }
+
+    .winner-banner {
+      background: #2c4a27;
+      border: 1px solid #68b85c;
+      color: #e6ffe2;
+      padding: 12px 16px;
+      border-radius: 10px;
+      margin-bottom: 14px;
+      font-weight: bold;
+      display: none;
+    }
+
+    .error-banner {
+      background: #4d1e1e;
+      border: 1px solid #c95b5b;
+      color: #ffe3e3;
+      padding: 10px 14px;
+      border-radius: 10px;
+      margin-bottom: 14px;
+      font-size: 0.92rem;
+      display: none;
+    }
+
+    .kingdoms-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(195px, 1fr));
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    .kingdom-card {
+      background: #1f1a15;
+      border: 1px solid #3f3224;
+      border-radius: 12px;
+      padding: 12px;
+      transition: border-color 0.2s, transform 0.15s;
+    }
+
+    .kingdom-card.active-turn {
+      border-color: #f5c451;
+      box-shadow: 0 0 0 1px rgba(245, 196, 81, 0.35);
+    }
+
+    .kingdom-card.mine {
+      background: #232018;
+    }
+
+    .kingdom-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+      gap: 6px;
+    }
+
+    .kingdom-name {
+      font-weight: bold;
+      font-size: 1.05rem;
+      color: #ffd97d;
+    }
+
+    .status-tag {
+      font-size: 0.75rem;
+      padding: 2px 7px;
+      border-radius: 6px;
+      background: #2e261e;
+      color: #d6c5ae;
+    }
+
+    .stats {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      font-size: 0.85rem;
+      margin-bottom: 10px;
+    }
+
+    .stat {
+      background: #171310;
+      padding: 6px 8px;
+      border-radius: 8px;
+    }
+
+    button {
+      cursor: pointer;
+      border: none;
+      border-radius: 8px;
+      padding: 9px 12px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      transition: opacity 0.15s, transform 0.1s;
+    }
+
+    button:active {
+      transform: scale(0.98);
+    }
+
+    button:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .btn-claim {
+      width: 100%;
+      background: #c88a2b;
+      color: #14100a;
+    }
+
+    .panel {
+      background: #1f1a15;
+      border: 1px solid #3f3224;
+      border-radius: 12px;
+      padding: 14px;
+      margin-bottom: 14px;
+    }
+
+    .panel h2 {
+      margin: 0 0 10px 0;
+      font-size: 1.05rem;
+      color: #f5c451;
+    }
+
+    .actions-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(165px, 1fr));
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .btn-action {
+      background: #2d241b;
+      color: #f4ece1;
+      border: 1px solid #5c462e;
+      text-align: right;
+    }
+
+    .btn-action small {
+      display: block;
+      color: #c7b49b;
+      font-weight: normal;
+      font-size: 0.76rem;
+      margin-top: 2px;
+    }
+
+    .btn-danger {
+      background: #7c2828;
+      color: #fff2f2;
+      border-color: #b54545;
+    }
+
+    .tax-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .btn-tax {
+      background: #28211a;
+      color: #e6d8c5;
+      border: 1px solid #4d3c29;
+      padding: 7px 12px;
+    }
+
+    .btn-tax.selected {
+      background: #d49b35;
+      color: #16110b;
+      border-color: #f5c451;
+    }
+
+    .footer-controls {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .btn-end-turn {
+      background: #2e7d32;
+      color: #ffffff;
+      padding: 10px 16px;
+    }
+
+    .btn-reset {
+      background: #3a322a;
+      color: #e0d3c2;
+      padding: 10px 14px;
+    }
+
+    .logs {
+      max-height: 190px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 0.86rem;
+    }
+
+    .log-item {
+      background: #171310;
+      padding: 8px 10px;
+      border-radius: 8px;
+      border-right: 3px solid #8a6434;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>⚔️ الممالك الأربع</h1>
+      <div class="turn-info">
+        <span class="badge" id="turnBadge">الدور: 1</span>
+        <span class="badge" id="activeKingdomBadge">الدور الحالي: -</span>
+        <span class="badge" id="myKingdomBadge">مملكتك: لم يتم الاختيار</span>
+      </div>
+    </header>
+
+    <div class="winner-banner" id="winnerBanner"></div>
+    <div class="error-banner" id="errorBanner"></div>
+
+    <section class="kingdoms-grid" id="kingdomsGrid"></section>
+
+    <section class="panel">
+      <h2>إدارة المملكة (<span id="actionsLeftLabel">الحركات المتبقية: 0</span>)</h2>
+
+      <div class="actions-grid">
+        <button class="btn-action" id="btnFarm" onclick="performAction('buildFarm')">
+          🌾 بناء مزرعة
+          <small>التكلفة: 50 ذهب + 30 صناعة</small>
+        </button>
+
+        <button class="btn-action" id="btnWorkshop" onclick="performAction('buildWorkshop')">
+          ⚒️ بناء ورشة / منجم
+          <small>التكلفة: 60 ذهب + 20 صناعة</small>
+        </button>
+
+        <button class="btn-action" id="btnArmy" onclick="performAction('recruitArmy')">
+          🛡️ تجنيد جيش (+15)
+          <small>التكلفة: 55 ذهب + 30 طعام</small>
+        </button>
+
+        <button class="btn-action" id="btnFestival" onclick="performAction('festival')">
+          🎉 إقامة احتفال (+12 سعادة)
+          <small>التكلفة: 40 ذهب + 25 طعام</small>
+        </button>
+
+        <button class="btn-action btn-danger" id="btnAttack" onclick="performAction('attackNext')">
+          🗡️ مهاجمة المملكة التالية
+          <small>يتطلب 15 جندياً على الأقل</small>
+        </button>
+      </div>
+
+      <div class="tax-row">
+        <span>نسبة الضرائب:</span>
+        <button class="btn-tax" id="tax10" onclick="changeTax(10)">منخفضة (10%)</button>
+        <button class="btn-tax" id="tax15" onclick="changeTax(15)">متوسطة (15%)</button>
+        <button class="btn-tax" id="tax25" onclick="changeTax(25)">عالية (25%)</button>
+      </div>
+
+      <div class="footer-controls">
+        <button class="btn-end-turn" id="btnEndTurn" onclick="endTurn()">إنهاء الدور</button>
+        <button class="btn-reset" onclick="resetGame()">بدء جولة جديدة</button>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2>سجل الأحداث</h2>
+      <div class="logs" id="logsList"></div>
+    </section>
+  </div>
+
+  <script>
+    const socket = io();
+    let latestState = null;
+    let errorTimeout = null;
+
+    function showError(msg) {
+      const banner = document.getElementById("errorBanner");
+      banner.textContent = msg;
+      banner.style.display = "block";
+      clearTimeout(errorTimeout);
+      errorTimeout = setTimeout(() => {
+        banner.style.display = "none";
+      }, 3500);
+    }
+
+    function claimKingdom(id) {
+      socket.emit("claimKingdom", id);
+    }
+
+    function performAction(action) {
+      socket.emit("performAction", action);
+    }
+
+    function changeTax(rate) {
+      socket.emit("changeTax", rate);
+    }
+
+    function endTurn() {
+      socket.emit("endTurn");
+    }
+
+    function resetGame() {
+      socket.emit("resetGame");
+    }
+
+    function render(state) {
+      latestState = state;
+      const myId = socket.id;
+      const activeKingdom = state.kingdoms[state.currentKingdomIndex];
+      const myKingdom = state.kingdoms.find((k) => k.playerId === myId) || null;
+      const isMyTurn = Boolean(activeKingdom && activeKingdom.playerId === myId && !state.winner);
+
+      document.getElementById("turnBadge").textContent = `الدور: ${state.turn}`;
+      document.getElementById("activeKingdomBadge").textContent =
+        `الدور الحالي: ${activeKingdom ? activeKingdom.name : "-"}`;
+      document.getElementById("myKingdomBadge").textContent =
+        `مملكتك: ${myKingdom ? myKingdom.name : "لم يتم الاختيار"}`;
+
+      const winnerBanner = document.getElementById("winnerBanner");
+      if (state.winner) {
+        winnerBanner.textContent = `🏆 انتهت اللعبة! الفائز هو: ${state.winner}`;
+        winnerBanner.style.display = "block";
+      } else {
+        winnerBanner.style.display = "none";
+      }
+
+      const grid = document.getElementById("kingdomsGrid");
+      grid.innerHTML = "";
+
+      state.kingdoms.forEach((k, idx) => {
+        const isCurrent = idx === state.currentKingdomIndex;
+        const isMine = k.playerId === myId;
+        const isTakenByOther = Boolean(k.playerId && !isMine);
+
+        const card = document.createElement("div");
+        card.className = `kingdom-card ${isCurrent ? "active-turn" : ""} ${isMine ? "mine" : ""}`;
+
+        let statusText = "متاحة";
+        if (isMine) statusText = "مملكتك";
+        else if (isTakenByOther) statusText = "قائد متصل";
+
+        card.innerHTML = `
+          <div class="kingdom-header">
+            <span class="kingdom-name">${k.name}</span>
+            <span class="status-tag">${statusText}</span>
+          </div>
+          <div class="stats">
+            <div class="stat">🪙 ذهب: <b>${k.gold}</b></div>
+            <div class="stat">🍞 طعام: <b>${k.food}</b></div>
+            <div class="stat">🏗️ صناعة: <b>${k.industry}</b></div>
+            <div class="stat">😊 سعادة: <b>${k.happiness}%</b></div>
+            <div class="stat">⚔️ جيش: <b>${k.army}</b></div>
+            <div class="stat">🌾 ${k.farms} | ⚒️ ${k.workshops}</div>
+          </div>
+          <button class="btn-claim" ${isMine || isTakenByOther ? "disabled" : ""} onclick="claimKingdom(${k.id})">
+            ${isMine ? "أنت تقود هذه المملكة" : isTakenByOther ? "محجوزة" : "اختيار هذه المملكة"}
+          </button>
+        `;
+        grid.appendChild(card);
+      });
+
+      const actionsLeft = isMyTurn ? activeKingdom.actionsLeft : 0;
+      document.getElementById("actionsLeftLabel").textContent = `الحركات المتبقية: ${actionsLeft}`;
+
+      const canAct = isMyTurn && actionsLeft > 0;
+      document.getElementById("btnFarm").disabled = !canAct;
+      document.getElementById("btnWorkshop").disabled = !canAct;
+      document.getElementById("btnArmy").disabled = !canAct;
+      document.getElementById("btnFestival").disabled = !canAct;
+      document.getElementById("btnAttack").disabled = !canAct;
+      document.getElementById("btnEndTurn").disabled = !isMyTurn;
+
+      [10, 15, 25].forEach((rate) => {
+        const btn = document.getElementById(`tax${rate}`);
+        btn.disabled = !isMyTurn;
+        btn.classList.toggle("selected", Boolean(isMyTurn && activeKingdom.taxRate === rate));
+      });
+
+      const logsList = document.getElementById("logsList");
+      logsList.innerHTML = "";
+      state.logs.forEach((entry) => {
+        const div = document.createElement("div");
+        div.className = "log-item";
+        div.textContent = entry;
+        logsList.appendChild(div);
+      });
+    }
+
+    socket.on("gameState", (state) => {
+      render(state);
+    });
+
+    socket.on("errorMsg", (msg) => {
+      showError(msg);
+    });
+  </script>
+</body>
+</html>
